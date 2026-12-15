@@ -109,9 +109,49 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
+		<!-- EAVES_WASM_SPLIT_START -->
+		<script>
+(function () {
+	const PARTS = ["index.wasm.0", "index.wasm.1", "index.wasm.2"];
+	const TOTAL = 32012415;
+	const origFetch = window.fetch.bind(window);
+	window.fetch = function (input, init) {
+		const url = typeof input === 'string' ? input : (input && input.url) || '';
+		if (/(?:^|\/)index\.wasm(?:\?.*)?$/.test(url)) {
+			const base = url.replace(/index\.wasm(?:\?.*)?$/, '');
+			const reqs = PARTS.map((p) => origFetch(base + p, init));
+			const stream = new ReadableStream({
+				async start(controller) {
+					try {
+						for (const req of reqs) {
+							const res = await req;
+							if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + res.url);
+							const reader = res.body.getReader();
+							while (true) {
+								const { done, value } = await reader.read();
+								if (done) break;
+								controller.enqueue(value);
+							}
+						}
+						controller.close();
+					} catch (err) {
+						controller.error(err);
+					}
+				}
+			});
+			return Promise.resolve(new Response(stream, {
+				status: 200,
+				headers: { 'Content-Type': 'application/wasm', 'Content-Length': String(TOTAL) }
+			}));
+		}
+		return origFetch(input, init);
+	};
+}());
+		</script>
+		<!-- EAVES_WASM_SPLIT_END -->
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":361836,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":379180,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
